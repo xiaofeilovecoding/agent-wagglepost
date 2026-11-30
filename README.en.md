@@ -1,48 +1,14 @@
 # WagglePost
 
-**Switch agents without losing the task.** A local multi-agent router: one entry point dispatches work, a writer delivers a verifiable candidate, a second agent reviews that exact version read-only, and an interrupted task continues from a confirmed checkpoint. Dispatch → independent review → accept-by-candidate, all three verifiable.
+[简体中文](README.md)
 
-WagglePost 0.2 is a single local binary: Rust core + SQLite + an embedded React workbench on `127.0.0.1` + a CLI in the same binary. Routing and handoff assembly use deterministic local rules and make no extra planning-model calls.
+Your coding agent hits its quota halfway through a change. WagglePost keeps the edits and prepares the handoff: what is done, where the writer stopped and what the next agent should do. Preview the exact text before dispatch and have a second agent review the same candidate before you accept it.
 
-## One real relay handoff (synthetic sample, zero model calls)
-
-After a writer's quota block, the relay package is assembled under a byte budget: must-keep fields (goal, acceptance, scope, confirmed progress, failure location, next step) are never trimmed; remaining space first carries change paths and check results, then evidence; optional entries that do not fit are omitted whole and listed on the bill as "omitted this time". Below is the relay body from one real run (excerpt, fully reproducible locally):
-
-```text
-## 目标 / Goal
-在配额阻塞后从检查点换班继续，保持必保留内容完整。
-Resume from the checkpoint after the quota block with must-keep content intact.
-唯一结尾句：W3 证据链在此结束 ⏹ unique-ending-marker-9f2c
-
-## 已确认进度 / Confirmed progress
-上一写者已保存的改动文件：
-tracked-evidence-00.txt, tracked-evidence-01.txt, … (60 files, full list rides with the package)
-
-## 失败位置 / Failure location
-simulated quota exhausted
-
-## 下一步 / Next step
-从检查点继续：先复核已改动内容，再补齐目标 / continue from the checkpoint: review the kept changes, then finish the goal
-
-## 汇报契约（必须遵守）
-结束时输出且只输出一个标记为 wagglepost-result 的围栏 JSON 块：…
-```
-
-The handoff bill from the same run — the full candidate body versus what is actually delivered:
-
-| Bill item | Bytes |
-| --- | --- |
-| Must-keep floor (must-keep content + titles + separators + reporting contract) | 2,946 |
-| Actually delivered body (all must-keep complete + optional material) | 4,566 |
-| Comparison: locally constructed naive full re-brief (reference only, never sent) | 5,743 |
-
-Delivered 4,566 bytes < comparison 5,743 bytes; all six must-keep fields arrive complete and the unique ending sentence survives verbatim at the end of the goal section. This is the everything-fits scenario; the numbers come from the deterministic test `tests/wp_evidence.rs` (fixed input → fixed bytes); rerun it locally for the same numbers.
-
-The really-omitted scenario comes from the same real dispatch path (the reviewer handoff, where the writer touched 300 files and the change-path list exceeded the budget and was omitted whole): must-keep floor 1,258 bytes, delivered 1,525 bytes, comparison 97,779 bytes, 1 item omitted with the omission notice; the bilingual acceptance and the unique ending sentence still arrive complete. Both scenarios are real runs of `tests/wp_evidence.rs`, labeled as such here.
+Routing and handoff assembly run locally. Try a simulated handoff with the Windows x64 portable build before connecting a CLI.
 
 ## 3-minute demo with no account (fully simulated, zero model calls)
 
-**Option A · portable package (no source tree needed)**: every Windows CI run produces a `wagglepost-windows-x64-portable` artifact — a ZIP with `wagglepost.exe`, `LICENSE` and `SHA256SUMS.txt`, smoke-started outside the source tree before packaging. Open a completed run on the [Actions page](https://github.com/xiaofeilovecoding/agent-wagglepost/actions) and download it from the Artifacts section:
+**Windows portable build.** Sign in to GitHub, open a successful [Windows CI run](https://github.com/xiaofeilovecoding/agent-wagglepost/actions/workflows/ci.yml), and download `wagglepost-windows-x64-portable` from Artifacts. Unpack the portable ZIP inside and open the directory containing `wagglepost.exe`, its license and its SHA-256 checksums.
 
 ```powershell
 # after extracting to any directory, from that directory:
@@ -71,6 +37,48 @@ In the workbench:
 3. Watch the agent status bar on top (needs-you → running → ready), the delivery animation (flies only on server-confirmed events), and the handoff bill in the task detail (bytes, digest, included/excluded sections, comparison payload).
 
 Sample tasks always run on the `fake` simulated runtime and are clearly labeled "Simulated" — no model account required.
+
+
+## One real relay handoff (synthetic sample, zero model calls)
+
+After a writer's quota block, the relay package is assembled under a byte budget: must-keep fields (goal, acceptance, scope, confirmed progress, failure location, next step) are never trimmed; remaining space first carries change paths and check results, then evidence; optional entries that do not fit are omitted whole and listed on the bill as "omitted this time". Below is the relay body from one real run (excerpt, fully reproducible locally):
+
+<details>
+<summary>Read the delivered handoff excerpt</summary>
+
+```text
+## 目标 / Goal
+在配额阻塞后从检查点换班继续，保持必保留内容完整。
+Resume from the checkpoint after the quota block with must-keep content intact.
+唯一结尾句：W3 证据链在此结束 ⏹ unique-ending-marker-9f2c
+
+## 已确认进度 / Confirmed progress
+上一写者已保存的改动文件：
+tracked-evidence-00.txt, tracked-evidence-01.txt, … (60 files, full list rides with the package)
+
+## 失败位置 / Failure location
+simulated quota exhausted
+
+## 下一步 / Next step
+从检查点继续：先复核已改动内容，再补齐目标 / continue from the checkpoint: review the kept changes, then finish the goal
+
+## 汇报契约（必须遵守）
+结束时输出且只输出一个标记为 wagglepost-result 的围栏 JSON 块：…
+```
+
+</details>
+
+The handoff bill from the same run — the full candidate body versus what is actually delivered:
+
+| Bill item | Bytes |
+| --- | --- |
+| Must-keep floor (must-keep content + titles + separators + reporting contract) | 2,946 |
+| Actually delivered body (all must-keep complete + optional material) | 4,566 |
+| Comparison: locally constructed naive full re-brief (reference only, never sent) | 5,743 |
+
+Delivered 4,566 bytes < comparison 5,743 bytes; all six must-keep fields arrive complete and the unique ending sentence survives verbatim at the end of the goal section. This is the everything-fits scenario; the numbers come from the deterministic test `tests/wp_evidence.rs` (fixed input → fixed bytes); rerun it locally for the same numbers.
+
+The really-omitted scenario comes from the same real dispatch path (the reviewer handoff, where the writer touched 300 files and the change-path list exceeded the budget and was omitted whole): must-keep floor 1,258 bytes, delivered 1,525 bytes, comparison 97,779 bytes, 1 item omitted with the omission notice; the bilingual acceptance and the unique ending sentence still arrive complete. Both scenarios are real runs of `tests/wp_evidence.rs`, labeled as such here.
 
 ## What it does
 
