@@ -1,48 +1,14 @@
 # WagglePost
 
-**换 Agent，不丢任务。** 本地多 Agent 路由：一个入口派活，写者交付可核对的候选，另一种 Agent 只读复核同一版本；中断后从已确认的检查点继续。派发 → 独立复核 → 按候选接收，三步都可查证。
+[English](README.en.md)
 
-WagglePost 0.2 是单二进制的本地工具：Rust core + SQLite + 内嵌 React 工作台（仅 `127.0.0.1`）+ 同二进制 CLI。路由与交接组装是本地确定性规则，不额外调用规划模型。
+写代码的 Agent 用完额度，还有一半改动留在工作区。WagglePost 把当前改了什么、哪里停住、下一步做什么打成一个交接包。你可以在派给下一位之前预览它会收到的正文，在接收前让另一个 Agent 复核同一个版本。
 
-## 一次真实换班（合成样例，零模型调用）
-
-写者配额阻塞后，换班包按字节预算组包：必保留字段（目标、验收、范围、已确认进度、失败位置、下一步）从不裁剪；剩余空间先放变更路径和检查结果，再放证据；装不下的可选条目整段省略并在账单中列明「本次省略」。下面是一次真实运行的换班正文（节选，完整输出可本地复现）：
-
-```text
-## 目标 / Goal
-在配额阻塞后从检查点换班继续，保持必保留内容完整。
-Resume from the checkpoint after the quota block with must-keep content intact.
-唯一结尾句：W3 证据链在此结束 ⏹ unique-ending-marker-9f2c
-
-## 已确认进度 / Confirmed progress
-上一写者已保存的改动文件：
-tracked-evidence-00.txt, tracked-evidence-01.txt, …（共 60 个，完整清单随包发送）
-
-## 失败位置 / Failure location
-simulated quota exhausted
-
-## 下一步 / Next step
-从检查点继续：先复核已改动内容，再补齐目标 / continue from the checkpoint: review the kept changes, then finish the goal
-
-## 汇报契约（必须遵守）
-结束时输出且只输出一个标记为 wagglepost-result 的围栏 JSON 块：…
-```
-
-同一运行的交接账单——完整候选正文与实际交付的对照：
-
-| 账单项 | 字节 |
-| --- | --- |
-| 必保留下限（必保留内容 + 标题 + 分隔 + 汇报契约） | 2,946 |
-| 实际交付正文（必保留全部完整 + 可选材料） | 4,566 |
-| 对照：本地构造的全量重讲载荷（仅对照，永不发送） | 5,743 |
-
-实际交付 4,566 字节 < 对照 5,743 字节；六个必保留字段全部完整送达，唯一结尾句原样保留在目标段末尾。这是「全部装入」场景；数字由确定性测试 `tests/wp_evidence.rs` 产生（固定输入固定字节），本机重跑即得相同字节。
-
-「确实省略」场景来自同一条真实派发路径（复核者交接，写者改动了 300 个文件，变更路径清单超出预算被整段省略）：必保留下限 1,258 字节、实际交付 1,525 字节、对照 97,779 字节，省略 1 项并附省略提示；双语验收与唯一结尾句仍完整送达。两个场景的数据都来自 `tests/wp_evidence.rs` 的真实运行，README 各自标注。
+工作台在本机运行，路由和组包都用本地规则。先用 Windows x64 便携版走一次模拟换班，再决定要接哪种 CLI。
 
 ## 3 分钟无账号演示（全部模拟，零模型调用）
 
-**方式 A · 便携包（无需源码）**：每个 Windows CI run 都产出 `wagglepost-windows-x64-portable` 产物——ZIP 内含 `wagglepost.exe`、`LICENSE`、`SHA256SUMS.txt`，打包前已在源码树外完成启动冒烟。到 [Actions 页面](https://github.com/xiaofeilovecoding/agent-wagglepost/actions) 打开一个已完成的 run，在 Artifacts 区下载：
+**Windows 便携版。** 登录 GitHub，打开通过的 [Windows CI](https://github.com/xiaofeilovecoding/agent-wagglepost/actions/workflows/ci.yml)，从 Artifacts 下载 `wagglepost-windows-x64-portable`。解压其中的便携 ZIP，进入含 `wagglepost.exe`、许可证和 SHA-256 校验文件的目录。
 
 ```powershell
 # 解压到任意目录后，在该目录内：
@@ -71,6 +37,48 @@ cargo build --locked --release
 3. 观察顶部 Agent 状态条（待你决定 → 执行中 → 可接手）、送达动效（只随服务器确认事件起飞）和任务详情里的交接账单（字节数、digest、包含/排除项、对照载荷）。
 
 样例任务始终由 `fake` 模拟运行时执行并明确标注「模拟」——不需要任何模型账号。
+
+
+## 一次真实换班（合成样例，零模型调用）
+
+写者配额阻塞后，换班包按字节预算组包：必保留字段（目标、验收、范围、已确认进度、失败位置、下一步）从不裁剪；剩余空间先放变更路径和检查结果，再放证据；装不下的可选条目整段省略并在账单中列明「本次省略」。下面是一次真实运行的换班正文（节选，完整输出可本地复现）：
+
+<details>
+<summary>展开换班正文节选</summary>
+
+```text
+## 目标 / Goal
+在配额阻塞后从检查点换班继续，保持必保留内容完整。
+Resume from the checkpoint after the quota block with must-keep content intact.
+唯一结尾句：W3 证据链在此结束 ⏹ unique-ending-marker-9f2c
+
+## 已确认进度 / Confirmed progress
+上一写者已保存的改动文件：
+tracked-evidence-00.txt, tracked-evidence-01.txt, …（共 60 个，完整清单随包发送）
+
+## 失败位置 / Failure location
+simulated quota exhausted
+
+## 下一步 / Next step
+从检查点继续：先复核已改动内容，再补齐目标 / continue from the checkpoint: review the kept changes, then finish the goal
+
+## 汇报契约（必须遵守）
+结束时输出且只输出一个标记为 wagglepost-result 的围栏 JSON 块：…
+```
+
+</details>
+
+同一运行的交接账单——完整候选正文与实际交付的对照：
+
+| 账单项 | 字节 |
+| --- | --- |
+| 必保留下限（必保留内容 + 标题 + 分隔 + 汇报契约） | 2,946 |
+| 实际交付正文（必保留全部完整 + 可选材料） | 4,566 |
+| 对照：本地构造的全量重讲载荷（仅对照，永不发送） | 5,743 |
+
+实际交付 4,566 字节 < 对照 5,743 字节；六个必保留字段全部完整送达，唯一结尾句原样保留在目标段末尾。这是「全部装入」场景；数字由确定性测试 `tests/wp_evidence.rs` 产生（固定输入固定字节），本机重跑即得相同字节。
+
+「确实省略」场景来自同一条真实派发路径（复核者交接，写者改动了 300 个文件，变更路径清单超出预算被整段省略）：必保留下限 1,258 字节、实际交付 1,525 字节、对照 97,779 字节，省略 1 项并附省略提示；双语验收与唯一结尾句仍完整送达。两个场景的数据都来自 `tests/wp_evidence.rs` 的真实运行，README 各自标注。
 
 ## 它做什么
 
